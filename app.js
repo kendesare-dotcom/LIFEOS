@@ -379,6 +379,10 @@ $("miniBtn").onclick = function () { T().running ? pause() : start(); };
 $("clockBtn").onclick = function () { showClock = !showClock; paint(); };
 $("floatBtn").onclick = function () { float(false); };
 $("fullBtn").onclick = function () { var s = $("stage"); if (document.fullscreenElement) document.exitFullscreen(); else if (s.requestFullscreen) s.requestFullscreen(); else toast("Full screen is not supported here."); };
+/* cat motion: off by default only if the device asks for reduced motion */
+function catMotion() { var on = S.catMove === undefined ? !matchMedia("(prefers-reduced-motion: reduce)").matches : S.catMove; $("catMove").checked = on; $("stage").classList.toggle("still", !on); }
+$("catMove").onchange = function () { S.catMove = this.checked; save(); catMotion(); };
+catMotion();
 $("autoFloat").checked = S.autoFloat; $("autoFloat").onchange = function () { S.autoFloat = this.checked; save(); };
 $("cfgForm").onsubmit = function (e) { e.preventDefault(); var f = Math.round(+$("cfgF").value), r = Math.round(+$("cfgR").value); if (!(f >= 1 && f <= 99 && r >= 1 && r <= 60)) return toast("Work: 1 to 99 minutes. Break: 1 to 60."); setDurations("custom", f, r); toast("Timer set to " + f + ":" + r); };
 $("proj").onchange = function () { sync(); flush(); S.pid = this.value; save(); renderAll(); };

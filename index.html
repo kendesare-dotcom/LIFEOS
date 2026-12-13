@@ -40,6 +40,7 @@
 <div class="controls"><button type="button" class="cta" id="start">Start focus</button><button type="button" class="btn" id="pause">Pause</button><button type="button" class="btn" id="reset">Reset</button></div>
 <form id="cfgForm" class="row center"><label>Work <input id="cfgF" type="number" min="1" max="99" required></label><label>Break <input id="cfgR" type="number" min="1" max="60" required></label><button class="btn small">Set timer</button></form>
 <label class="check center"><input type="checkbox" id="autoFloat"> Float the timer when I start</label>
+<label class="check center"><input type="checkbox" id="catMove"> Animate the cat</label>
 <div class="cats">
 <svg class="cat work" viewBox="0 0 240 150" role="img" aria-label="Outline of a cat typing at a laptop">
 <path class="tail" d="M158 128c34 4 52-14 44-38-3-9 6-17 13-11"/>
@@ -47,12 +48,12 @@
 <g class="head"><path d="M88 58c-3-10-3-26 0-40l20 13c8-2 16-2 24 0l20-13c3 14 3 30 0 40-4 14-18 22-32 22s-28-8-32-22z"/>
 <path class="eye" d="M106 49v6M134 49v6"/><path d="M116 62l4 3 4-3M120 65v3M92 62l-20-3M92 68l-19 4M148 62l20-3M148 68l19 4"/></g>
 <path class="paw l" d="M97 108c-5 3-7 9-3 12h16c3-4 1-10-4-12"/><path class="paw r" d="M134 108c-5 3-7 9-3 12h16c3-4 1-10-4-12"/>
-<path d="M62 122h116l12 16H50zM40 138h160"/></svg>
+<path d="M62 122h116l12 16H50zM40 138h160"/><path class="keys" d="M76 104l-9-6M78 114h-11M164 104l9-6M162 114h11"/></svg>
 <svg class="cat rest" viewBox="0 0 240 150" role="img" aria-label="Outline of a cat curled up asleep">
-<g class="breathe"><path d="M62 128c-22-44 16-78 66-76 46 2 74 34 62 76"/>
-<path d="M54 112c-6-12-6-32-2-44l17 12c7-2 14-2 21 0l16-12c4 14 4 32-3 44-6 12-18 16-25 16s-18-4-24-16z"/>
+<path class="breathe" d="M62 128c-22-44 16-78 66-76 46 2 74 34 62 76"/>
+<g class="doze"><path d="M54 112c-6-12-6-32-2-44l17 12c7-2 14-2 21 0l16-12c4 14 4 32-3 44-6 12-18 16-25 16s-18-4-24-16z"/>
 <path d="M64 101q6 5 12 0M86 101q6 5 12 0M78 112l3 2 3-2"/></g>
-<path d="M190 128c-20 10-70 10-100 2-10-4-4-14 8-11 24 6 50 4 66-6M40 136h170"/>
+<path class="flick" d="M190 128c-20 10-70 10-100 2-10-4-4-14 8-11 24 6 50 4 66-6"/><path d="M40 136h170"/>
 <text class="z z1" x="126" y="42">z</text><text class="z z2" x="144" y="30">z</text><text class="z z3" x="164" y="17">Z</text></svg>
 </div>
 </div>
