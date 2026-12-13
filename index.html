@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LIFE OS: focus timer, calendar and project progress</title>
+<meta name="description" content="LIFE OS is a black, minimal focus timer with a flip clock, session tasks and XP, Google Calendar time blocking and weekly project progress.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://YOUR-SITE.netlify.app/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LIFE OS: focus timer, calendar and project progress">
+<meta property="og:description" content="LIFE OS is a black, minimal focus timer with a flip clock, session tasks and XP, Google Calendar time blocking and weekly project progress.">
+<meta property="og:url" content="https://YOUR-SITE.netlify.app/">
+<meta property="og:image" content="https://YOUR-SITE.netlify.app/og-image.png">
+<meta property="og:image:alt" content="LIFE OS: a black focus dashboard with a large flip clock and an outline cat">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://YOUR-SITE.netlify.app/og-image.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="app">
+<nav aria-label="Main">
+<a class="brand" href="#home"><img src="/favicon.svg" width="28" height="28" alt="LIFE OS logo"><span>LIFE OS</span></a>
+<a class="tab" href="#home" data-v="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Home</a>
+<a class="tab" href="#calendar" data-v="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg>Calendar</a>
+<a class="tab" href="#progress" data-v="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 5-7"/></svg>Progress</a>
+<div class="level"><b id="lvl">Level 1</b><span id="xpTxt">0 XP</span><i><i id="xpBar"></i></i><button type="button" class="btn small" id="install">Install app</button></div>
+</nav>
+<main>
+<section id="home" class="view">
+<h1 class="sr">Focus timer</h1>
+<div id="stage">
+<div class="stagebar"><div class="seg" id="modes" role="group" aria-label="Focus level"></div>
+<div class="row"><button type="button" class="btn small" id="clockBtn" aria-pressed="false">Clock</button><button type="button" class="btn small" id="floatBtn">Float</button><button type="button" class="btn small" id="fullBtn">Full screen</button></div></div>
+<p id="phase" aria-live="polite">Ready to focus</p>
+<div id="flip" role="timer" aria-label="20:00"></div>
+<div class="controls"><button type="button" class="cta" id="start">Start focus</button><button type="button" class="btn" id="pause">Pause</button><button type="button" class="btn" id="reset">Reset</button></div>
+<form id="cfgForm" class="row center"><label>Work <input id="cfgF" type="number" min="1" max="99" required></label><label>Break <input id="cfgR" type="number" min="1" max="60" required></label><button class="btn small">Set timer</button></form>
+<label class="check center"><input type="checkbox" id="autoFloat"> Float the timer when I start</label>
+<div class="cats">
+<svg class="cat work" viewBox="0 0 240 150" role="img" aria-label="Outline of a cat typing at a laptop">
+<path class="tail" d="M158 128c34 4 52-14 44-38-3-9 6-17 13-11"/>
+<path d="M80 128c-6-28 0-48 14-58M160 128c6-28 0-48-14-58"/>
+<g class="head"><path d="M88 58c-3-10-3-26 0-40l20 13c8-2 16-2 24 0l20-13c3 14 3 30 0 40-4 14-18 22-32 22s-28-8-32-22z"/>
+<path class="eye" d="M106 49v6M134 49v6"/><path d="M116 62l4 3 4-3M120 65v3M92 62l-20-3M92 68l-19 4M148 62l20-3M148 68l19 4"/></g>
+<path class="paw l" d="M97 108c-5 3-7 9-3 12h16c3-4 1-10-4-12"/><path class="paw r" d="M134 108c-5 3-7 9-3 12h16c3-4 1-10-4-12"/>
+<path d="M62 122h116l12 16H50zM40 138h160"/></svg>
+<svg class="cat rest" viewBox="0 0 240 150" role="img" aria-label="Outline of a cat curled up asleep">
+<g class="breathe"><path d="M62 128c-22-44 16-78 66-76 46 2 74 34 62 76"/>
+<path d="M54 112c-6-12-6-32-2-44l17 12c7-2 14-2 21 0l16-12c4 14 4 32-3 44-6 12-18 16-25 16s-18-4-24-16z"/>
+<path d="M64 101q6 5 12 0M86 101q6 5 12 0M78 112l3 2 3-2"/></g>
+<path d="M190 128c-20 10-70 10-100 2-10-4-4-14 8-11 24 6 50 4 66-6M40 136h170"/>
+<text class="z z1" x="126" y="42">z</text><text class="z z2" x="144" y="30">z</text><text class="z z3" x="164" y="17">Z</text></svg>
+</div>
+</div>
+<div class="session panel">
+<div class="head"><h2>Session tasks</h2><span id="diff" class="badge"></span></div>
+<label class="field">Working on <select id="proj"></select></label>
+<ul id="sessList" class="list"></ul>
+<form id="taskForm" class="row"><input id="taskIn" placeholder="Add a task" aria-label="New task" maxlength="120" required><button class="btn">Add task</button></form>
+<p class="muted" id="xpRule"></p>
+</div>
+</section>
+
+<section id="calendar" class="view">
+<div class="head"><h1>Calendar</h1><div class="row"><span class="muted" id="gStat">Google Calendar not connected</span><button type="button" class="btn" id="gBtn">Connect Google Calendar</button></div></div>
+<div class="cols">
+<div class="panel"><div class="head"><button type="button" class="btn small" id="prevM" aria-label="Previous month">&lt;</button><h2 id="month"></h2><button type="button" class="btn small" id="nextM" aria-label="Next month">&gt;</button></div><div id="grid"></div></div>
+<div class="panel"><h2 id="dayLbl"></h2><ul id="dayList" class="list"></ul>
+<form id="evForm" class="stack">
+<label class="field">Type <select id="evType"><option value="block">Work block</option><option value="event">Event</option><option value="reminder">Reminder</option></select></label>
+<label class="field">Title <input id="evTitle" maxlength="100" required></label>
+<div class="row"><label class="field">Start <input type="time" id="evStart" value="09:00" required></label><label class="field">End <input type="time" id="evEnd" value="10:00" required></label></div>
+<div class="row"><label class="field">Project <select id="evProj"></select></label><label class="field">Remind me <select id="evRem"><option value="0">At start</option><option value="10" selected>10 min before</option><option value="30">30 min before</option><option value="1440">1 day before</option></select></label></div>
+<button class="btn solid">Save to calendar</button></form></div>
+</div>
+</section>
+
+<section id="progress" class="view">
+<div class="head"><h1>Progress</h1><button type="button" class="btn" id="newProj">New project</button></div>
+<div id="cards"></div>
+<div class="panel"><div class="head"><h2>This week</h2><span class="muted" id="weekSum"></span></div><div id="chart"></div><div id="legend" class="row"></div></div>
+<div class="cols">
+<div class="panel"><h2>Habits this week</h2><div id="habits"></div><form id="habitForm" class="row"><input id="habitIn" placeholder="Add a habit" aria-label="New habit" maxlength="60" required><button class="btn">Add habit</button></form></div>
+<div class="panel"><div class="head"><h2>Completed tasks</h2><button type="button" class="btn small" id="clearDone">Clear list</button></div><ul id="doneList" class="list"></ul></div>
+</div>
+<div class="row"><button type="button" class="btn small" id="export">Export my data</button><button type="button" class="btn small" id="erase">Erase all data</button></div>
+</section>
+<footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/contact.html">Feedback</a><button type="button" class="link" id="cookieSettings">Cookie settings</button></footer>
+</main>
+<div id="mini" hidden><a href="#home" id="miniTime">00:00</a><button type="button" class="btn small" id="miniBtn">Pause</button></div>
+<div id="toast" role="status"></div>
+<dialog id="projDlg" aria-labelledby="dlgTitle"><form id="projForm" class="stack">
+<h2 id="dlgTitle">Project</h2>
+<label class="field">Name <input id="pName" maxlength="40" required></label>
+<label class="field">Weekly goal in hours <input id="pGoal" type="number" min="0.5" max="100" step="0.5" required></label>
+<fieldset><legend>Color</legend><div id="pColors" class="row"></div></fieldset>
+<label class="field" id="pLogWrap">Add minutes worked today <input id="pLog" type="number" min="0" max="720" step="1" placeholder="0"></label>
+<div class="row"><button class="btn solid" value="save">Save project</button><button type="button" class="btn" id="pCancel">Cancel</button><button type="button" class="btn" id="pDel">Delete</button></div>
+</form></dialog>
+<noscript><p>LIFE OS needs JavaScript to run.</p></noscript>
+<script src="/config.js"></script>
+<script src="/consent.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

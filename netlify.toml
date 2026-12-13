@@ -1,0 +1,4 @@
+# Fills your real site address into the social tags, sitemap and robots.txt, then forces HTTPS.
+[build]
+  publish = "."
+  command = "sed -i \"s#https://YOUR-SITE.netlify.app#${URL}#g\" *.html sitemap.xml robots.txt"
