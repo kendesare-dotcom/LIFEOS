@@ -234,7 +234,7 @@ function renderDone() {
 }
 
 /* ---------- calendar and Google ---------- */
-var sel = today(), month = new Date(new Date().getFullYear(), new Date().getMonth(), 1), token = null, gEvents = [], tokenClient;
+var sel = today(), month = new Date(new Date().getFullYear(), new Date().getMonth(), 1), token = null, gEvents = [], tokenClient, account = "";
 var API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 function when(date, time) { return new Date(date + "T" + time); }
 function gcalLink(e) {
@@ -244,7 +244,7 @@ function gcalLink(e) {
 function api(url, opt) {
   opt = opt || {}; opt.headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
   return fetch(url, opt).then(function (r) {
-    if (r.status === 401) { token = null; renderCal(); throw new Error("Google sign-in expired. Connect again."); }
+    if (r.status === 401) { token = null; account = ""; gEvents = []; renderCal(); throw new Error("Your Google sign-in expired. Sign in again."); }
     if (!r.ok) throw new Error("Google Calendar returned error " + r.status + ".");
     return r.status === 204 ? null : r.json();
   });
@@ -253,6 +253,7 @@ function gLoad() {
   if (!token) return Promise.resolve();
   var a = new Date(month), b = new Date(month.getFullYear(), month.getMonth() + 1, 1);
   return api(API + "?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=" + a.toISOString() + "&timeMax=" + b.toISOString()).then(function (j) {
+    account = /@/.test(j.summary || "") ? j.summary : "";
     gEvents = (j.items || []).map(function (i) {
       var all = !!i.start.date, s = all ? when(i.start.date, "00:00") : new Date(i.start.dateTime), e = all ? s : new Date(i.end.dateTime);
       return { gid: i.id, title: i.summary || "(no title)", date: ds(s), start: all ? "" : pad(s.getHours()) + ":" + pad(s.getMinutes()), end: all ? "" : pad(e.getHours()) + ":" + pad(e.getMinutes()) };
@@ -261,27 +262,33 @@ function gLoad() {
   }).catch(function (e) { toast(e.message); });
 }
 function connect() {
-  if (!CFG.googleClientId) return toast("Add your Google client ID to config.js first. The README shows how.");
-  if (tokenClient) return tokenClient.requestAccessToken();
+  if (!CFG.googleClientId) return toast("Google sign-in is not set up yet. The site owner adds a client ID to config.js.");
+  if (tokenClient) return tokenClient.requestAccessToken({ prompt: "select_account" });
   if (connect.loading) return;
   connect.loading = true;
   var s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client";
   s.onerror = function () { connect.loading = false; s.remove(); toast("Couldn't reach Google. Check your connection or blocker."); };
   s.onload = function () {
     tokenClient = window.google.accounts.oauth2.initTokenClient({ client_id: CFG.googleClientId, scope: "https://www.googleapis.com/auth/calendar.events",
-      callback: function (r) { if (r.error) return toast("Google Calendar was not connected."); token = r.access_token; renderCal(); gLoad(); toast("Google Calendar connected"); },
-      error_callback: function () { toast("Sign-in window closed or blocked. Press Connect again."); } });
-    tokenClient.requestAccessToken();
+      callback: function (r) { if (r.error) return toast("Google sign-in was cancelled.");
+        if (!window.google.accounts.oauth2.hasGrantedAllScopes(r, "https://www.googleapis.com/auth/calendar.events")) return toast("Tick the calendar permission on the Google screen, then sign in again."); token = r.access_token; renderCal(); gLoad(); toast("Signed in with Google"); },
+      error_callback: function () { toast("Sign-in window closed or blocked. Press Sign in again."); } });
+    tokenClient.requestAccessToken({ prompt: "select_account" });
   };
   document.head.appendChild(s);
+}
+function signOut() {
+  if (window.google && token) window.google.accounts.oauth2.revoke(token, function () {});
+  token = null; account = ""; gEvents = []; renderCal(); toast("Signed out of Google");
 }
 function dayItems(d) {
   var mine = S.events.filter(function (e) { return e.date === d; }), ids = S.events.map(function (e) { return e.gid; });
   return mine.concat(gEvents.filter(function (e) { return e.date === d && ids.indexOf(e.gid) < 0; })).sort(function (a, b) { return a.start.localeCompare(b.start); });
 }
 function renderCal() {
-  $("gStat").textContent = token ? "Google Calendar connected" : "Google Calendar not connected";
-  $("gBtn").textContent = token ? "Refresh" : "Connect Google Calendar";
+  $("gStat").textContent = token ? "Signed in" + (account ? " as " + account : " to Google") : "Sign in to sync your Google Calendar";
+  $("gBtn").textContent = token ? "Refresh" : "Sign in with Google";
+  $("gOut").hidden = !token;
   $("month").textContent = month.toLocaleDateString("en", { month: "long", year: "numeric" });
   var y = month.getFullYear(), m = month.getMonth(), n = new Date(y, m + 1, 0).getDate(), off = (month.getDay() + 6) % 7, h = "", i;
   ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].forEach(function (d) { h += "<b>" + d + "</b>"; });
@@ -409,6 +416,7 @@ $("clearDone").onclick = function () { if (!confirm("Clear the completed list? X
 $("export").onclick = function () { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" })); a.download = "lifeos-data.json"; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); };
 $("erase").onclick = function () { if (!confirm("Erase every project, task and habit on this device?")) return; S.timer.running = false; try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
 $("gBtn").onclick = function () { token ? gLoad() : connect(); };
+$("gOut").onclick = signOut;
 $("prevM").onclick = function () { month.setMonth(month.getMonth() - 1); renderCal(); gLoad(); };
 $("nextM").onclick = function () { month.setMonth(month.getMonth() + 1); renderCal(); gLoad(); };
 $("evForm").onsubmit = saveEvent;
