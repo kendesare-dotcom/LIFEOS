@@ -118,7 +118,7 @@
 <div class="panel"><h2>Priorities, highest first</h2><div id="lPris" class="stack"></div></div>
 <div class="panel"><h2>Statuses</h2><p class="muted">New items start as Incomplete. Ticking the box marks them Completed.</p><div id="lStats" class="stack"></div></div>
 <div class="panel"><h2>Grading scale</h2><label class="field">Grades, separated by commas <input id="grades" maxlength="200"></label></div>
-<div class="panel"><h2>Sound and app</h2><div class="row"><button type="button" class="btn" id="testRing">Test the alarm</button><button type="button" class="btn" id="install2">Install app</button></div><p class="muted">Difficulty comes from time spent: under 30 min Easy (10 XP), 30 to 89 min Medium (25 XP), 90 min or more Hard (50 XP). Focus sessions also earn XP for each minute.</p></div>
+<div class="panel"><h2>Sound and app</h2><div class="row"><button type="button" class="btn" id="testRing">Test the alarm</button><button type="button" class="btn" id="testReward">Test reward sound</button><button type="button" class="btn" id="install2">Install app</button></div><p class="muted">Difficulty comes from time spent: under 30 min Easy (10 XP), 30 to 89 min Medium (25 XP), 90 min or more Hard (50 XP). Focus sessions also earn XP for each minute.</p></div>
 </div>
 </section>
 <footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/contact.html">Feedback</a><button type="button" class="link" id="cookieSettings">Cookie settings</button></footer>
@@ -144,6 +144,7 @@
 <div class="row"><button class="btn solid">Save</button><button type="button" class="btn" id="tCancel">Cancel</button></div>
 </form></dialog>
 <dialog id="pop" aria-labelledby="popT"><div class="stack"><h2 id="popT"></h2><p id="popM"></p><button type="button" class="btn solid" id="popOk">Stop</button></div></dialog>
+<dialog id="alarm" aria-labelledby="alarmT"><p id="alarmTime"></p><h2 id="alarmT"></h2><p id="alarmM"></p><button type="button" class="cta" id="alarmStop">Stop alarm</button></dialog>
 <noscript><p>LIFE OS needs JavaScript to run.</p></noscript>
 <script src="/config.js"></script>
 <script src="/consent.js"></script>

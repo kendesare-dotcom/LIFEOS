@@ -196,8 +196,21 @@ body.app main{padding:calc(14px + env(safe-area-inset-top)) 14px 90px}
 input,select,textarea,.field input,.field select,.field textarea{font-size:16px}
 .habit{grid-template-columns:minmax(0,1fr) repeat(7,24px) 28px;gap:2px}
 .panel{padding:14px}
-#sessList li{flex-wrap:wrap}#sessList label{flex-basis:70%}#taskForm .grow{flex-basis:100%}
+#taskForm .grow{flex-basis:100%}
 #chart text{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.card.go .flap{display:none}}
 body.app main:has(#tracker.on){max-width:1700px}
+#cards{display:flex;flex-direction:column}
+.list li.task{align-items:flex-start;gap:12px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:8px;padding:12px 14px;margin-bottom:8px}
+.task>input{margin-top:3px}
+.task .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.task .title{font-weight:600}.task .desc{white-space:pre-line;max-width:75ch}
+.task .row{margin-top:4px}
+#alarm{width:100vw;height:100vh;height:100dvh;max-width:100vw;max-height:100dvh;border:0;border-radius:0;padding:24px;text-align:center}
+#alarm[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#alarmTime{font:clamp(84px,24vw,240px)/1 Digits,Inter,sans-serif;font-variant-numeric:tabular-nums;animation:blinkdig 1s steps(1) infinite}
+@keyframes blinkdig{50%{opacity:.25}}
+#alarmStop{min-width:220px;min-height:64px;font-size:20px;margin-top:12px}
+@media(prefers-reduced-motion:reduce){#alarmTime{animation:none}}
+#chart svg{max-width:760px}

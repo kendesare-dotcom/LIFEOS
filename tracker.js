@@ -54,9 +54,9 @@ function complete(id, done) {
 
 /* ---------- focus page ---------- */
 function taskLi(t) {
-  var d = dueInfo(t), on = S.active === t.id;
-  var meta = subName(t.pid) + ", " + t.type + (t.due ? ", " + d.text : "") + ", " + t.min + " min";
-  return "<li>" + dot(t.pid) + '<label><input type="checkbox" data-done="' + t.id + '"><span>' + esc(t.title) + '<br><span class="muted' + (d.late ? " late" : "") + '">' + esc(meta) + '</span></span></label><span class="muted">+' + XP[diffOf(t.min)] + ' XP</span><button type="button" class="btn small" data-time="' + t.id + '" aria-pressed="' + on + '">' + (on ? "Timing" : "Time it") + '</button><button type="button" class="btn small" data-tedit="' + t.id + '">Edit</button><button type="button" class="x" data-del="' + t.id + '" aria-label="Delete ' + esc(t.title) + '">&times;</button></li>';
+  var d = dueInfo(t), on = S.active === t.id, name = esc(t.title);
+  var meta = subName(t.pid) + ", " + t.type + (t.due ? ", " + d.text : "") + ", " + t.min + " min, +" + XP[diffOf(t.min)] + " XP";
+  return '<li class="task" style="--c:' + color(t.pid) + '"><input type="checkbox" data-done="' + t.id + '" aria-label="Complete ' + name + '"><div class="body"><p class="title">' + name + "</p>" + (t.desc ? '<p class="desc">' + esc(t.desc) + "</p>" : "") + '<p class="muted' + (d.late ? " late" : "") + '">' + esc(meta) + '</p><div class="row"><button type="button" class="btn small" data-time="' + t.id + '" aria-pressed="' + on + '">' + (on ? "Timing" : "Time it") + '</button><button type="button" class="btn small" data-tedit="' + t.id + '">Edit</button><button type="button" class="btn small" data-del="' + t.id + '" aria-label="Delete ' + name + '">Delete</button></div></div></li>';
 }
 function openTasks(pid) { return S.tasks.filter(function (t) { return !t.done && t.pid === pid; }).sort(byDue); }
 function renderSession() {
@@ -272,8 +272,7 @@ function checkAch() {
   var fresh = ACH.filter(function (a) { return !S.earned[a[0]] && a[4]() >= a[5]; });
   if (!fresh.length) return;
   fresh.forEach(function (a) { S.earned[a[0]] = Date.now(); }); save(); renderRewards();
-  popup("Achievement unlocked", fresh.map(function (a) { return a[1] + " " + a[2] + ": +" + a[6] + " tokens. Reward: " + treat(a) + "."; }).join(" "), "Nice");
-  ring(1);
+  popup("Achievement unlocked", fresh.map(function (a) { return a[1] + " " + a[2] + ": +" + a[6] + " tokens. Reward: " + treat(a) + "."; }).join(" "), "Nice", "achievement");
 }
 function renderRewards() {
   $("tokens").textContent = balance() + (balance() === 1 ? " token" : " tokens");
@@ -287,8 +286,8 @@ function renderRewards() {
 $("achievements").addEventListener("change", function (e) { var k = e.target.dataset.treat; if (k) { S.treats[k] = e.target.value.trim(); save(); renderRewards(); } });
 $("achievements").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b) return; var d = b.dataset;
-  if (d.claim) { S.claimed[d.claim] = 1; toast("Enjoy it. You earned this."); }
-  else if (d.buy) { var s = S.shop.find(function (x) { return x.id === d.buy; }); if (balance() < s.cost || !confirm("Spend " + s.cost + " tokens on " + s.name + "?")) return; S.spent.push({ name: s.name, cost: s.cost }); toast("Enjoy your " + s.name); }
+  if (d.claim) { S.claimed[d.claim] = 1; toast("Enjoy it. You earned this."); jingle("coin"); }
+  else if (d.buy) { var s = S.shop.find(function (x) { return x.id === d.buy; }); if (balance() < s.cost || !confirm("Spend " + s.cost + " tokens on " + s.name + "?")) return; S.spent.push({ name: s.name, cost: s.cost }); toast("Enjoy your " + s.name); jingle("coin"); }
   else if (d.sdel) S.shop = S.shop.filter(function (x) { return x.id !== d.sdel; });
   else return;
   save(); renderRewards();
@@ -300,33 +299,68 @@ $("shopForm").onsubmit = function (e) {
 };
 
 /* ---------- alarms ---------- */
-var audio, ringer;
-function unlockAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} }
-document.addEventListener("pointerdown", unlockAudio, { once: true });
-function ring(times) {
-  if (navigator.vibrate) try { navigator.vibrate(times > 1 ? [400, 150, 400, 150, 400] : 150); } catch (e) {}
-  if (!audio) return;
-  (times > 1 ? [0, .2, .4, .7, .9, 1.1] : [0, .15]).forEach(function (at, i) { var o = audio.createOscillator(), g = audio.createGain(), s = audio.currentTime + at; o.type = "square"; o.frequency.value = i % 2 ? 988 : 784; g.gain.value = .2; o.connect(g); g.connect(audio.destination); o.start(s); o.stop(s + .14); });
+var audio, ringer, free = 0, waiting = [];
+function unlockAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== "running") audio.resume(); } catch (e) {} }
+document.addEventListener("pointerdown", unlockAudio);
+document.addEventListener("keydown", unlockAudio);
+/* notes are [frequency, start, length] in seconds */
+function tones(notes, type, volume, at) {
+  notes.forEach(function (n) {
+    var o = audio.createOscillator(), g = audio.createGain(), s = at + n[1];
+    o.type = type; o.frequency.value = n[0];
+    g.gain.setValueAtTime(volume, s); g.gain.setValueAtTime(volume, s + n[2] * .7); g.gain.linearRampToValueAtTime(0, s + n[2]);
+    o.connect(g); g.connect(audio.destination); o.start(s); o.stop(s + n[2]);
+  });
 }
-function popup(title, msg, button) {
+/* game jingles, played one after another if several arrive together */
+var JINGLES = {
+  achievement: [[523, 0, .12], [659, .11, .12], [784, .22, .12], [1047, .33, .14], [784, .48, .1], [1047, .58, .4]],
+  level: [[392, 0, .12], [523, .12, .12], [659, .24, .12], [784, .36, .24], [659, .62, .12], [784, .74, .12], [1047, .86, .6], [1319, .86, .6]],
+  coin: [[988, 0, .08], [1319, .08, .35]]
+};
+function jingle(name) {
+  unlockAudio(); if (!audio) return;
+  var at = Math.max(audio.currentTime, free);
+  tones(JINGLES[name], "square", .09, at);
+  free = at + 1.6;
+}
+/* digital alarm clock: four sharp beeps, then a gap */
+function beepBeep() {
+  if (navigator.vibrate) try { navigator.vibrate([90, 70, 90, 70, 90, 70, 90]); } catch (e) {}
+  if (!audio) return;
+  if (audio.state !== "running") audio.resume();
+  tones([0, .14, .28, .42].map(function (s) { return [2048, s, .08]; }), "square", .22, audio.currentTime);
+}
+function popup(title, msg, button, sound) {
   var p = $("pop");
+  if ($("alarm").open) { waiting.push([title, msg, button, sound]); return; }
+  if (sound) jingle(sound);
   if (p.open) { $("popM").textContent += " " + title + ": " + msg; return; }
   $("popT").textContent = title; $("popM").textContent = msg; $("popOk").textContent = button; p.showModal();
 }
+function hush() { clearInterval(ringer); ringer = null; if (navigator.vibrate) try { navigator.vibrate(0); } catch (e) {} }
 function notify(msg) {
   toast(msg);
   if (!window.Notification || Notification.permission !== "granted" || !navigator.serviceWorker) return;
   navigator.serviceWorker.ready.then(function (r) { r.showNotification("LIFE OS", { body: msg, icon: "/icon-192.png", vibrate: [400, 150, 400] }); }).catch(function () {});
 }
 function hush() { clearInterval(ringer); ringer = null; if (navigator.vibrate) try { navigator.vibrate(0); } catch (e) {} }
-function alarm(title, msg, seconds) {
-  hush(); popup(title, msg, "Stop"); notify(title + ". " + msg); ring(3);
-  var until = Date.now() + seconds * 1000;
-  ringer = setInterval(function () { if (Date.now() > until) hush(); else ring(3); }, 1800);
+function alarm(title, msg) {
+  hush(); unlockAudio();
+  if ($("pop").open) $("pop").close();
+  $("alarmT").textContent = title; $("alarmM").textContent = msg;
+  var clock = function () { var n = new Date(); $("alarmTime").textContent = pad(n.getHours()) + ":" + pad(n.getMinutes()); };
+  clock(); if (!$("alarm").open) $("alarm").showModal();
+  notify(title + ". " + msg); beepBeep();
+  /* rings until stopped; gives up after 10 minutes */
+  var until = Date.now() + 600000;
+  ringer = setInterval(function () { clock(); if (Date.now() > until) hush(); else beepBeep(); }, 1000);
 }
+$("alarmStop").onclick = function () { $("alarm").close(); };
+$("alarm").addEventListener("close", function () { hush(); waiting.splice(0).forEach(function (w) { popup(w[0], w[1], w[2], w[3]); }); });
 $("popOk").onclick = function () { $("pop").close(); };
-$("pop").addEventListener("close", hush);
-$("testRing").onclick = function () { unlockAudio(); alarm("Alarm test", "This is how a finished session sounds.", 6); };
+$("testRing").onclick = function () { unlockAudio(); alarm("Alarm test", "This is how a finished session sounds."); };
+$("testReward").onclick = function () { popup("Level up", "This is how reaching a new level sounds.", "Nice", "level"); };
 $("install2").onclick = function () { $("install").onclick(); };
 function reminders() {
   var now = Date.now(), tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
@@ -334,7 +368,7 @@ function reminders() {
     S.events.concat(S.tasks.filter(function (t) { return !t.done && t.time; }).map(function (t) { return { id: t.id, title: t.title, date: t.due, start: t.time, remind: 0 }; })).forEach(function (e) {
       if (!occurs(e, day)) return;
       var key = e.id + day + e.start, start = +when(day, e.start);
-      if (!S.notified[key] && now >= start - e.remind * 60000 && now < start + 300000) { S.notified[key] = 1; save(); alarm(e.type === "block" ? "Time to work" : "Reminder", e.title + " at " + e.start, 45); }
+      if (!S.notified[key] && now >= start - e.remind * 60000 && now < start + 300000) { S.notified[key] = 1; save(); alarm(e.type === "block" ? "Time to work" : "Reminder", e.title + " at " + e.start); }
     });
   });
 }

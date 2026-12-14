@@ -34,7 +34,7 @@ function renderLevel() {
   var x = totalXP(), l = Math.floor((1 + Math.sqrt(1 + 4 * x / 50)) / 2), lo = 50 * l * (l - 1), hi = 50 * l * (l + 1);
   $("lvl").textContent = "Level " + l; $("xpTxt").textContent = x + " XP, " + (hi - x) + " to next";
   $("xpBar").style.width = (x - lo) / (hi - lo) * 100 + "%";
-  if (lastLevel !== null && l > lastLevel) toast("Level " + l + " reached");
+  if (lastLevel !== null && l > lastLevel) popup("Level up", "You reached level " + l + ". Keep going.", "Nice", "level");
   lastLevel = l;
 }
 /* ---------- timer ---------- */
@@ -67,8 +67,8 @@ function finish() {
   var t = T();
   if (t.phase === "focus") {
     flush(); S.timer = fresh("break"); S.timer.seen = Date.now(); S.timer.running = true; S.timer.endAt = Date.now() + S.timer.left * 1000;
-    alarm("Focus session done", "Break for " + S.r + " minutes.", 20);
-  } else { S.timer = fresh("focus"); wake(false); alarm("Break over", "Ready for the next session.", 20); }
+    alarm("Focus session done", "Break for " + S.r + " minutes.");
+  } else { S.timer = fresh("focus"); wake(false); alarm("Break over", "Ready for the next session."); }
   save(); paint(); renderAll();
 }
 function tick() {
