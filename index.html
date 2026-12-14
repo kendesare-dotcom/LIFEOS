@@ -24,7 +24,8 @@
 <body class="app">
 <nav aria-label="Main">
 <a class="brand" href="#home"><img src="/favicon.svg" width="28" height="28" alt="LIFE OS logo"><span>LIFE OS</span></a>
-<a class="tab" href="#home" data-v="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Home</a>
+<a class="tab" href="#home" data-v="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Focus</a>
+<a class="tab" href="#dashboard" data-v="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg>Dashboard</a>
 <a class="tab" href="#calendar" data-v="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg>Calendar</a>
 <a class="tab" href="#progress" data-v="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 5-7"/></svg>Progress</a>
 <div class="level"><b id="lvl">Level 1</b><span id="xpTxt">0 XP</span><i><i id="xpBar"></i></i><button type="button" class="btn small" id="install">Install app</button></div>
@@ -58,12 +59,28 @@
 </div>
 </div>
 <div class="session panel">
-<div class="head"><h2>Session tasks</h2><span id="diff" class="badge"></span></div>
-<label class="field">Working on <select id="proj"></select></label>
+<div class="head"><h2>Subject</h2><span id="today" class="badge"></span></div>
+<div class="row"><select id="proj" aria-label="Current subject" class="grow"></select><button type="button" class="btn small" id="subNew">New subject</button><button type="button" class="btn small" id="subEdit">Edit</button></div>
 <ul id="sessList" class="list"></ul>
-<form id="taskForm" class="row"><input id="taskIn" placeholder="Add a task" aria-label="New task" maxlength="120" required><button class="btn">Add task</button></form>
+<form id="taskForm" class="row"><input id="taskIn" class="grow" placeholder="Add a task" aria-label="New task" maxlength="120" required><select id="taskDiff" aria-label="Difficulty"><option value="easy">Easy, 10 XP</option><option value="medium">Medium, 25 XP</option><option value="hard">Hard, 50 XP</option></select><input id="taskDue" type="date" aria-label="Due date"><button class="btn">Add task</button></form>
 <p class="muted" id="xpRule"></p>
 </div>
+</section>
+
+<section id="dashboard" class="view">
+<div class="head"><h1>Study tracker</h1><button type="button" class="btn solid" id="addItem">Add work or task</button></div>
+<div class="stats">
+<div><span class="muted">Level</span><b id="dLevel"></b><i class="bar"><i id="dLevelBar"></i></i><span class="muted" id="dXP"></span></div>
+<div><span class="muted">Streak</span><b id="dStreak"></b><span class="muted">days in a row</span></div>
+<div><span class="muted">Done this week</span><b id="dWeek"></b><span class="muted">works and tasks</span></div>
+<div><span class="muted">Focused this week</span><b id="dHours"></b><span class="muted">hours</span></div>
+</div>
+<div class="cols">
+<div class="panel"><h2>Progress</h2><div class="row"><div id="dPie"></div><ul id="dKey" class="key"></ul></div><i class="bar big" id="dBarWrap" role="progressbar" aria-label="Items completed" aria-valuemin="0" aria-valuemax="100"><i id="dBar"></i></i><p class="muted" id="dBarTxt"></p></div>
+<div class="panel"><h2>Priority by due date</h2><ol id="prio" class="list"></ol></div>
+</div>
+<div class="panel"><div class="head"><h2>Active</h2><div class="row"><select id="fSub" aria-label="Filter by subject"></select><select id="fType" aria-label="Filter by type"><option value="">All types</option><option value="work">Work</option><option value="task">Task</option></select></div></div><div id="tActive"></div></div>
+<div class="panel"><h2>Done</h2><div id="tDone"></div></div>
 </section>
 
 <section id="calendar" class="view">
@@ -75,13 +92,13 @@
 <label class="field">Type <select id="evType"><option value="block">Work block</option><option value="event">Event</option><option value="reminder">Reminder</option></select></label>
 <label class="field">Title <input id="evTitle" maxlength="100" required></label>
 <div class="row"><label class="field">Start <input type="time" id="evStart" value="09:00" required></label><label class="field">End <input type="time" id="evEnd" value="10:00" required></label></div>
-<div class="row"><label class="field">Project <select id="evProj"></select></label><label class="field">Remind me <select id="evRem"><option value="0">At start</option><option value="10" selected>10 min before</option><option value="30">30 min before</option><option value="1440">1 day before</option></select></label></div>
+<div class="row"><label class="field">Subject <select id="evProj"></select></label><label class="field">Remind me <select id="evRem"><option value="0">At start</option><option value="10" selected>10 min before</option><option value="30">30 min before</option><option value="1440">1 day before</option></select></label></div>
 <button class="btn solid">Save to calendar</button></form></div>
 </div>
 </section>
 
 <section id="progress" class="view">
-<div class="head"><h1>Progress</h1><button type="button" class="btn" id="newProj">New project</button></div>
+<div class="head"><h1>Progress</h1><button type="button" class="btn" id="newProj">New subject</button></div>
 <div id="cards"></div>
 <div class="panel"><div class="head"><h2>This week</h2><span class="muted" id="weekSum"></span></div><div id="chart"></div><div id="legend" class="row"></div></div>
 <div class="cols">
@@ -95,12 +112,21 @@
 <div id="mini" hidden><a href="#home" id="miniTime">00:00</a><button type="button" class="btn small" id="miniBtn">Pause</button></div>
 <div id="toast" role="status"></div>
 <dialog id="projDlg" aria-labelledby="dlgTitle"><form id="projForm" class="stack">
-<h2 id="dlgTitle">Project</h2>
+<h2 id="dlgTitle">Subject</h2>
 <label class="field">Name <input id="pName" maxlength="40" required></label>
 <label class="field">Weekly goal in hours <input id="pGoal" type="number" min="0.5" max="100" step="0.5" required></label>
 <fieldset><legend>Color</legend><div id="pColors" class="row"></div></fieldset>
 <label class="field" id="pLogWrap">Add minutes worked today <input id="pLog" type="number" min="0" max="720" step="1" placeholder="0"></label>
-<div class="row"><button class="btn solid" value="save">Save project</button><button type="button" class="btn" id="pCancel">Cancel</button><button type="button" class="btn" id="pDel">Delete</button></div>
+<div class="row"><button class="btn solid" value="save">Save subject</button><button type="button" class="btn" id="pCancel">Cancel</button><button type="button" class="btn" id="pDel">Delete</button></div>
+</form></dialog>
+<dialog id="taskDlg" aria-labelledby="tTitle"><form id="tForm" class="stack">
+<h2 id="tTitle">Work or task</h2>
+<label class="field">Name <input id="tName" maxlength="120" required></label>
+<div class="row"><label class="field">Type <select id="tType"><option value="task">Task</option><option value="work">Work</option></select></label><label class="field">Subject <select id="tSub"></select></label></div>
+<label class="field">Description <textarea id="tDesc" rows="3" maxlength="500"></textarea></label>
+<div class="row"><label class="field">Difficulty <select id="tDiff"><option value="easy">Easy, 10 XP</option><option value="medium">Medium, 25 XP</option><option value="hard">Hard, 50 XP</option></select></label><label class="field">Status <select id="tStatus"><option value="progress">In progress</option><option value="done">Completed</option><option value="incomplete">Incomplete</option></select></label></div>
+<label class="field">Due date <input id="tDue" type="date"></label>
+<div class="row"><button class="btn solid">Save</button><button type="button" class="btn" id="tCancel">Cancel</button></div>
 </form></dialog>
 <noscript><p>LIFE OS needs JavaScript to run.</p></noscript>
 <script src="/config.js"></script>

@@ -12,7 +12,7 @@ function today() { return ds(new Date()); }
 function week() { var n = new Date(), o = [], i, d; for (i = 0; i < 7; i++) { d = new Date(n.getFullYear(), n.getMonth(), n.getDate() - (n.getDay() + 6) % 7 + i); o.push(ds(d)); } return o; }
 
 /* ---------- state ---------- */
-var S = { projects: [{ id: "p1", name: "My first project", color: COLORS[0][0], goal: 10 }], tasks: [], logs: [], habits: [], events: [], notified: {},
+var S = { projects: [{ id: "p1", name: "My first subject", color: COLORS[0][0], goal: 10 }], tasks: [], logs: [], habits: [], events: [], notified: {},
   pid: "p1", mode: "light", f: 20, r: 10, autoFloat: true, timer: null };
 try { var raw = JSON.parse(localStorage.getItem(KEY)); if (raw && typeof raw === "object") Object.assign(S, raw); } catch (e) {}
 var saveWarned = false;
@@ -23,7 +23,7 @@ function color(id) { var p = proj(id); return p ? p.color : "#ffffff"; }
 
 /* ---------- XP and difficulty ---------- */
 function mult(f) { return f >= 50 ? 1.5 : f >= 30 ? 1.25 : 1; }
-function taskXP() { return Math.round(10 * mult(S.f)); }
+var XP = { easy: 10, medium: 25, hard: 50 }, DIFF = { easy: "Easy", medium: "Medium", hard: "Hard" }, STATUS = { progress: "In progress", done: "Completed", incomplete: "Incomplete" }, TYPE = { task: "Task", work: "Work" };
 function totalXP() {
   var x = 0;
   S.logs.forEach(function (l) { x += l.xp; });
@@ -35,16 +35,26 @@ var lastLevel = null;
 function renderLevel() {
   var x = totalXP(), l = Math.floor((1 + Math.sqrt(1 + 4 * x / 50)) / 2), lo = 50 * l * (l - 1), hi = 50 * l * (l + 1);
   $("lvl").textContent = "Level " + l; $("xpTxt").textContent = x + " XP, " + (hi - x) + " to next";
-  $("xpBar").style.width = (x - lo) / (hi - lo) * 100 + "%";
+  $("xpBar").style.width = $("dLevelBar").style.width = (x - lo) / (hi - lo) * 100 + "%";
+  $("dLevel").textContent = l; $("dXP").textContent = x + " XP, " + (hi - x) + " to next";
   if (lastLevel !== null && l > lastLevel) toast("Level " + l + " reached");
   lastLevel = l;
 }
-function renderDiff() {
-  var n = S.timer.done.length, score = S.f + 10 * n;
-  var d = score < 40 ? "Easy" : score < 70 ? "Medium" : "Hard";
-  $("diff").textContent = d + " session, " + n + (n === 1 ? " task" : " tasks") + " done";
-  $("xpRule").textContent = "Each task is worth " + taskXP() + " XP. Each focused minute is worth " + mult(S.f) + " XP. Longer sessions and more tasks raise the difficulty.";
+function renderToday() {
+  var d = today(), done = S.tasks.filter(function (t) { return t.done && ds(new Date(t.at)) === d; });
+  var min = S.logs.reduce(function (a, l) { return a + (l.d === d ? l.min : 0); }, 0);
+  $("today").textContent = "Today: " + done.length + " done, " + min + " min focused";
+  $("xpRule").textContent = "Easy 10 XP, Medium 25 XP, Hard 50 XP. Each focused minute adds " + mult(S.f) + " XP.";
 }
+function migrate() {
+  S.tasks.forEach(function (t) {
+    if (!DIFF[t.diff]) t.diff = "easy";
+    if (!TYPE[t.type]) t.type = "task";
+    if (!STATUS[t.status]) t.status = t.done ? "done" : "progress";
+    t.desc = t.desc || ""; t.due = t.due || "";
+  });
+}
+migrate();
 
 /* ---------- timer ---------- */
 function fresh(phase) { var sec = (phase === "break" ? S.r : S.f) * 60; return { phase: phase, running: false, endAt: 0, left: sec, total: sec, logged: 0, done: phase === "break" && S.timer ? S.timer.done : [] }; }
@@ -76,20 +86,20 @@ function start() {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
   if (S.autoFloat) float(true);
   try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
-  t.running = true; t.endAt = Date.now() + t.left * 1000; showClock = false; wake(true); save(); paint();
+  t.seen = Date.now(); t.running = true; t.endAt = Date.now() + t.left * 1000; showClock = false; wake(true); save(); paint();
 }
 function pause() { sync(); T().running = false; wake(false); save(); paint(); }
 function reset() { sync(); flush(); S.timer = fresh("focus"); wake(false); save(); paint(); renderAll(); }
 function finish() {
   var t = T(); beep();
   if (t.phase === "focus") {
-    flush(); S.timer = fresh("break"); S.timer.running = true; S.timer.endAt = Date.now() + S.timer.left * 1000;
+    flush(); S.timer = fresh("break"); S.timer.seen = Date.now(); S.timer.running = true; S.timer.endAt = Date.now() + S.timer.left * 1000;
     notify("Focus session done. Break for " + S.r + " minutes.");
   } else { S.timer = fresh("focus"); wake(false); notify("Break over. Ready for the next session."); }
   save(); paint(); renderAll();
 }
 function tick() {
-  if (T().running) { sync(); if (T().left <= 0) return finish(); paint(); }
+  if (T().running) { sync(); if (T().left <= 0) return finish(); if (Date.now() - (T().seen || 0) > 5000) { T().seen = Date.now(); save(); } paint(); }
   else if (showClock) paint();
 }
 
@@ -172,15 +182,85 @@ function float(auto) {
 }
 
 /* ---------- tasks and projects ---------- */
-function options(sel) { return '<option value="">No project</option>' + S.projects.map(function (p) { return '<option value="' + p.id + '"' + (p.id === sel ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join(""); }
-function taskLi(t) { return '<li><label><input type="checkbox" data-done="' + t.id + '"><span>' + esc(t.title) + '</span></label><span class="muted">+' + taskXP() + ' XP</span><button type="button" class="x" data-del="' + t.id + '" aria-label="Delete task ' + esc(t.title) + '">&times;</button></li>'; }
-function openTasks(pid) { return S.tasks.filter(function (t) { return !t.done && t.pid === pid; }); }
-function addTask(pid, title) { title = title.trim(); if (!title) return toast("Type a task first."); S.tasks.push({ id: uid(), pid: pid, title: title, done: false }); save(); renderAll(); }
+function options(sel) { return '<option value="">No subject</option>' + S.projects.map(function (p) { return '<option value="' + p.id + '"' + (p.id === sel ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join(""); }
+function dueInfo(t) {
+  if (!t.due) return { text: "No due date", late: false };
+  var n = Math.round((when(t.due, "12:00") - when(today(), "12:00")) / 864e5);
+  return { late: n < 0, text: n < 0 ? "Overdue by " + -n + (n === -1 ? " day" : " days") : n === 0 ? "Due today" : n === 1 ? "Due tomorrow" : "Due in " + n + " days" };
+}
+function byDue(a, b) { return (a.due || "9999").localeCompare(b.due || "9999") || XP[b.diff] - XP[a.diff]; }
+function subName(id) { var p = proj(id); return p ? p.name : "No subject"; }
+function dot(id) { return '<span class="dot" style="background:' + color(id) + '"></span>'; }
+function taskLi(t) {
+  var d = dueInfo(t), meta = subName(t.pid) + ", " + TYPE[t.type] + (t.due ? ", " + d.text : "") + (t.status === "incomplete" ? ", Incomplete" : "");
+  return "<li>" + dot(t.pid) + '<label><input type="checkbox" data-done="' + t.id + '"><span>' + esc(t.title) + '<br><span class="muted' + (d.late ? " late" : "") + '">' + esc(meta) + '</span></span></label><span class="muted">+' + XP[t.diff] + ' XP</span><button type="button" class="btn small" data-tedit="' + t.id + '">Edit</button><button type="button" class="x" data-del="' + t.id + '" aria-label="Delete ' + esc(t.title) + '">&times;</button></li>';
+}
+function openTasks(pid) { return S.tasks.filter(function (t) { return !t.done && t.pid === pid; }).sort(byDue); }
+function addTask(pid, title, diff, due) { title = title.trim(); if (!title) return toast("Type a task first."); S.tasks.push({ id: uid(), pid: pid, title: title, done: false, status: "progress", type: "task", desc: "", diff: diff || "easy", due: due || "" }); save(); renderAll(); }
+function setStatus(t, status) {
+  var was = t.done; t.status = status; t.done = status === "done";
+  if (t.done && !was) { t.at = Date.now(); t.xp = XP[t.diff]; toast("Completed. +" + t.xp + " XP"); }
+  if (t.done) t.xp = XP[t.diff];
+}
 function renderSession() {
   if (S.pid && !proj(S.pid)) S.pid = "";
-  $("proj").innerHTML = options(S.pid);
-  $("sessList").innerHTML = openTasks(S.pid).map(taskLi).join("") || '<li class="empty">No open tasks. Add one for this session.</li>';
-  renderDiff();
+  $("proj").innerHTML = options(S.pid); $("subEdit").hidden = !S.pid;
+  /* current subject first, then everything else, each by due date */
+  var open = S.tasks.filter(function (t) { return !t.done; }).sort(function (a, b) { return (b.pid === S.pid) - (a.pid === S.pid) || byDue(a, b); });
+  $("sessList").innerHTML = open.map(taskLi).join("") || '<li class="empty">Nothing pending. Add a task here or on the Dashboard.</li>';
+  renderToday();
+}
+
+/* ---------- dashboard ---------- */
+function streak() {
+  var days = {}, d = new Date(), n = 0;
+  S.logs.forEach(function (l) { days[l.d] = 1; });
+  S.tasks.forEach(function (t) { if (t.done) days[ds(new Date(t.at))] = 1; });
+  if (!days[ds(d)]) d.setDate(d.getDate() - 1);
+  while (days[ds(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function table(list, empty) {
+  if (!list.length) return '<p class="muted">' + empty + "</p>";
+  return '<table><thead><tr><th>Name</th><th>Type</th><th>Subject</th><th>Description</th><th>Difficulty</th><th>Status</th><th>Due date</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' + list.map(function (t) {
+    var late = !t.done && dueInfo(t).late;
+    return '<tr><td data-l="Name">' + esc(t.title) + '</td><td data-l="Type">' + TYPE[t.type] + '</td><td data-l="Subject">' + dot(t.pid) + " " + esc(subName(t.pid)) + '</td><td data-l="Description">' + (esc(t.desc) || "-") + '</td><td data-l="Difficulty">' + DIFF[t.diff] + ", " + XP[t.diff] + ' XP</td><td data-l="Status"><select data-status="' + t.id + '" aria-label="Status of ' + esc(t.title) + '">' + Object.keys(STATUS).map(function (k) { return '<option value="' + k + '"' + (k === t.status ? " selected" : "") + ">" + STATUS[k] + "</option>"; }).join("") + '</select></td><td data-l="Due date"' + (late ? ' class="late"' : "") + ">" + (t.due ? when(t.due, "12:00").toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" }) : "-") + '</td><td><div class="row"><button type="button" class="btn small" data-tedit="' + t.id + '">Edit</button><button type="button" class="x" data-del="' + t.id + '" aria-label="Delete ' + esc(t.title) + '">&times;</button></div></td></tr>';
+  }).join("") + "</tbody></table>";
+}
+function renderDash() {
+  var keep = $("fSub").value;
+  $("fSub").innerHTML = '<option value="*">All subjects</option>' + options(keep);
+  $("fSub").value = keep === "" || proj(keep) ? keep : "*";
+  if (!$("fSub").options.length || $("fSub").selectedIndex < 0 || !$("fSub").dataset.ready) { $("fSub").value = "*"; $("fSub").dataset.ready = 1; }
+  var sub = $("fSub").value, type = $("fType").value;
+  var list = S.tasks.filter(function (t) { return (sub === "*" || t.pid === sub) && (!type || t.type === type); });
+  var open = list.filter(function (t) { return !t.done; }).sort(byDue), done = list.filter(function (t) { return t.done; }).sort(function (a, b) { return b.at - a.at; });
+  $("tActive").innerHTML = table(open, "Nothing pending. Press Add work or task.");
+  $("tDone").innerHTML = table(done, "Finished items move here.");
+  /* charts cover everything, not the filter */
+  var n = S.tasks.length, counts = [["Completed", "#3ddc97", "done"], ["In progress", "#4ea8ff", "progress"], ["Incomplete", "#ff6b8a", "incomplete"]].map(function (k) { return [k[0], k[1], S.tasks.filter(function (t) { return t.status === k[2]; }).length]; });
+  var at = 0, arcs = counts.map(function (k) { if (!k[2]) return ""; var p = k[2] / n * 100, o = '<circle cx="18" cy="18" r="15.9" fill="none" stroke="' + k[1] + '" stroke-width="3.8" pathLength="100" stroke-dasharray="' + p + " " + (100 - p) + '" stroke-dashoffset="' + -at + '" transform="rotate(-90 18 18)"/>'; at += p; return o; }).join("");
+  var pct = n ? Math.round(counts[0][2] / n * 100) : 0, pending = n - counts[0][2];
+  $("dPie").innerHTML = '<svg class="pie big" viewBox="0 0 36 36" role="img" aria-label="' + counts.map(function (k) { return k[2] + " " + k[0]; }).join(", ") + '"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#2b2b2b" stroke-width="3.8"/>' + arcs + '<text x="18" y="21">' + pct + "%</text></svg>";
+  $("dKey").innerHTML = counts.map(function (k) { return '<li><span class="dot" style="background:' + k[1] + '"></span> ' + k[0] + ": " + k[2] + "</li>"; }).join("");
+  $("dBar").style.width = pct + "%"; $("dBarWrap").setAttribute("aria-valuenow", pct);
+  $("dBarTxt").textContent = !n ? "Add your first item to start the bar." : pending ? counts[0][2] + " of " + n + " finished, " + pending + " pending." : "Everything is finished.";
+  $("prio").innerHTML = S.tasks.filter(function (t) { return !t.done; }).sort(byDue).slice(0, 7).map(function (t, i) {
+    var d = dueInfo(t);
+    return '<li><b>' + (i + 1) + "</b>" + dot(t.pid) + '<span class="grow">' + esc(t.title) + '<br><span class="muted' + (d.late ? " late" : "") + '">' + d.text + ", " + DIFF[t.diff] + '</span></span><button type="button" class="btn small" data-tedit="' + t.id + '">Edit</button></li>';
+  }).join("") || '<li class="empty">No pending items.</li>';
+  var w = week();
+  $("dStreak").textContent = streak();
+  $("dWeek").textContent = S.tasks.filter(function (t) { return t.done && w.indexOf(ds(new Date(t.at))) > -1; }).length;
+  $("dHours").textContent = (S.logs.reduce(function (a, l) { return a + (w.indexOf(l.d) > -1 ? l.min : 0); }, 0) / 60).toFixed(1);
+}
+var editTask = null;
+function openItem(id) {
+  var t = S.tasks.find(function (x) { return x.id === id; }); editTask = t ? id : null;
+  $("tTitle").textContent = t ? "Edit item" : "New work or task";
+  $("tName").value = t ? t.title : ""; $("tType").value = t ? t.type : "task"; $("tSub").innerHTML = options(t ? t.pid : S.pid);
+  $("tDesc").value = t ? t.desc : ""; $("tDiff").value = t ? t.diff : "easy"; $("tStatus").value = t ? t.status : "progress"; $("tDue").value = t ? t.due : "";
+  $("taskDlg").showModal();
 }
 function hours(pid, days) { return S.logs.reduce(function (a, l) { return a + (l.pid === pid && days.indexOf(l.d) > -1 ? l.min : 0); }, 0) / 60; }
 function pie(frac, c, name) {
@@ -195,14 +275,14 @@ function renderCards() {
     return '<article class="panel project" style="--c:' + p.color + '"><div class="top">' + pie(frac, p.color, p.name) + "<div><h2>" + esc(p.name) + '</h2><p class="muted">' + h.toFixed(1) + " of " + p.goal + ' h this week</p><span class="badge">' + status + '</span></div><button type="button" class="btn small" data-edit="' + p.id + '">Edit</button></div>' +
       '<ul class="list">' + (openTasks(p.id).map(taskLi).join("") || '<li class="empty">Nothing left to do.</li>') + "</ul>" +
       '<form class="row" data-add="' + p.id + '"><input maxlength="120" required placeholder="Add a task" aria-label="New task for ' + esc(p.name) + '"><button class="btn">Add</button></form></article>';
-  }).join("") || '<p class="muted">No projects yet. Create one to track weekly hours.</p>';
+  }).join("") || '<p class="muted">No subjects yet. Create one to track weekly hours.</p>';
 }
 function renderChart() {
   var w = week(), now = w.indexOf(today()), series = S.projects.map(function (p) {
     var sum = 0; return { p: p, v: w.slice(0, now + 1).map(function (d) { sum += hours(p.id, [d]); return sum; }) };
   });
   var none = 0, other = w.slice(0, now + 1).map(function (d) { none += hours("", [d]); return none; });
-  if (none) series.push({ p: { name: "No project", color: "#ffffff" }, v: other });
+  if (none) series.push({ p: { name: "No subject", color: "#ffffff" }, v: other });
   var max = Math.max.apply(null, [1].concat(series.map(function (s) { return s.v[s.v.length - 1]; })));
   max = Math.ceil(max);
   var x = function (i) { return 40 + i * 90; }, y = function (v) { return 180 - v / max * 160; };
@@ -346,15 +426,16 @@ var editing = null, picked = COLORS[0][0];
 function swatches() { $("pColors").innerHTML = COLORS.map(function (c) { return '<button type="button" class="swatch" style="background:' + c[0] + '" data-c="' + c[0] + '" aria-label="' + c[1] + '" aria-pressed="' + (c[0] === picked) + '"></button>'; }).join(""); }
 function openProj(id) {
   var p = proj(id); editing = p ? id : null; picked = p ? p.color : COLORS[S.projects.length % COLORS.length][0];
-  $("dlgTitle").textContent = p ? "Edit project" : "New project"; $("pName").value = p ? p.name : ""; $("pGoal").value = p ? p.goal : 10; $("pLog").value = "";
+  $("dlgTitle").textContent = p ? "Edit subject" : "New subject"; $("pName").value = p ? p.name : ""; $("pGoal").value = p ? p.goal : 10; $("pLog").value = "";
   $("pLogWrap").hidden = !p; $("pDel").hidden = !p; swatches(); $("projDlg").showModal();
 }
 
 /* ---------- routing and events ---------- */
 var view = "home";
-function renderAll() { renderSession(); renderCards(); renderChart(); renderHabits(); renderDone(); renderCal(); renderLevel(); }
+function renderAll() { renderSession(); renderDash(); renderCards(); renderChart(); renderHabits(); renderDone(); renderCal(); renderLevel(); }
 function route() {
-  var h = location.hash.slice(1); view = ["calendar", "progress"].indexOf(h) > -1 ? h : "home";
+  var h = location.hash.slice(1); view = ["dashboard", "calendar", "progress"].indexOf(h) > -1 ? h : "home";
+  if (S.view !== view) { S.view = view; save(); }
   document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("on", v.id === view); });
   document.querySelectorAll(".tab").forEach(function (a) { a.dataset.v === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   window.scrollTo(0, 0); paint();
@@ -363,8 +444,9 @@ window.addEventListener("hashchange", route);
 document.addEventListener("click", function (ev) {
   var b = ev.target.closest("button"); if (!b) return; var d = b.dataset;
   if (d.m) { if ((T().running || started()) && !confirm("Switch focus level and restart the timer?")) return; setDurations(d.m, MODES[d.m][1], MODES[d.m][2]); }
-  else if (d.del) { S.tasks = S.tasks.filter(function (t) { return t.id !== d.del; }); save(); renderAll(); }
-  else if (d.undo) { S.tasks.forEach(function (t) { if (t.id === d.undo) t.done = false; }); T().done = T().done.filter(function (i) { return i !== d.undo; }); save(); renderAll(); }
+  else if (d.del) { var x = S.tasks.find(function (t) { return t.id === d.del; }); if (!x || !confirm(x.done ? "Delete this finished item? Its XP is removed too." : "Delete this item?")) return; S.tasks = S.tasks.filter(function (t) { return t !== x; }); save(); renderAll(); }
+  else if (d.undo) { S.tasks.forEach(function (t) { if (t.id === d.undo) setStatus(t, "progress"); }); save(); renderAll(); }
+  else if (d.tedit) openItem(d.tedit);
   else if (d.edit) openProj(d.edit);
   else if (d.c) { picked = d.c; swatches(); }
   else if (d.hdel) { if (confirm("Delete this habit?")) { S.habits = S.habits.filter(function (h) { return h.id !== d.hdel; }); save(); renderAll(); } }
@@ -374,7 +456,9 @@ document.addEventListener("click", function (ev) {
 });
 document.addEventListener("change", function (ev) {
   var el = ev.target, d = el.dataset;
-  if (d.done) { var t = S.tasks.find(function (x) { return x.id === d.done; }); t.done = true; t.hidden = false; t.at = Date.now(); t.xp = taskXP(); T().done.push(t.id); save(); toast("Done. +" + t.xp + " XP"); renderAll(); }
+  if (d.done) { var t = S.tasks.find(function (x) { return x.id === d.done; }); setStatus(t, "done"); T().done.push(t.id); save(); renderAll(); }
+  else if (d.status) { setStatus(S.tasks.find(function (x) { return x.id === d.status; }), el.value); save(); renderAll(); }
+  else if (el.id === "fSub" || el.id === "fType") renderDash();
   else if (d.habit) { var h = S.habits.find(function (x) { return x.id === d.habit; }); if (el.checked) h.days[d.d] = 1; else delete h.days[d.d]; save(); renderLevel(); }
 });
 document.addEventListener("submit", function (ev) {
@@ -393,28 +477,40 @@ catMotion();
 $("autoFloat").checked = S.autoFloat; $("autoFloat").onchange = function () { S.autoFloat = this.checked; save(); };
 $("cfgForm").onsubmit = function (e) { e.preventDefault(); var f = Math.round(+$("cfgF").value), r = Math.round(+$("cfgR").value); if (!(f >= 1 && f <= 99 && r >= 1 && r <= 60)) return toast("Work: 1 to 99 minutes. Break: 1 to 60."); setDurations("custom", f, r); toast("Timer set to " + f + ":" + r); };
 $("proj").onchange = function () { sync(); flush(); S.pid = this.value; save(); renderAll(); };
-$("taskForm").onsubmit = function (e) { e.preventDefault(); addTask(S.pid, $("taskIn").value); $("taskIn").value = ""; };
+$("taskForm").onsubmit = function (e) { e.preventDefault(); addTask(S.pid, $("taskIn").value, $("taskDiff").value, $("taskDue").value); $("taskIn").value = ""; $("taskDue").value = ""; };
 $("habitForm").onsubmit = function (e) { e.preventDefault(); var n = $("habitIn").value.trim(); if (!n) return toast("Name the habit."); S.habits.push({ id: uid(), name: n, days: {} }); $("habitIn").value = ""; save(); renderAll(); };
+$("subNew").onclick = function () { openProj(); };
+$("subEdit").onclick = function () { openProj(S.pid); };
+$("addItem").onclick = function () { openItem(); };
+$("tCancel").onclick = function () { $("taskDlg").close(); };
+$("tForm").onsubmit = function (e) {
+  e.preventDefault();
+  var name = $("tName").value.trim(); if (!name) return toast("Name the item.");
+  var t = S.tasks.find(function (x) { return x.id === editTask; });
+  if (!t) { t = { id: uid(), done: false, status: "progress" }; S.tasks.push(t); }
+  t.title = name; t.type = $("tType").value; t.pid = $("tSub").value; t.desc = $("tDesc").value.trim(); t.diff = $("tDiff").value; t.due = $("tDue").value;
+  setStatus(t, $("tStatus").value); save(); $("taskDlg").close(); renderAll();
+};
 $("newProj").onclick = function () { openProj(); };
 $("pCancel").onclick = function () { $("projDlg").close(); };
 $("projForm").onsubmit = function (e) {
   e.preventDefault();
   var name = $("pName").value.trim(), goal = +$("pGoal").value, extra = Math.round(+$("pLog").value || 0);
-  if (!name) return toast("Name the project.");
+  if (!name) return toast("Name the subject.");
   if (!(goal >= .5 && goal <= 100)) return toast("Weekly goal: 0.5 to 100 hours.");
   if (editing) { Object.assign(proj(editing), { name: name, goal: goal, color: picked }); if (extra > 0 && extra <= 720) S.logs.push({ d: today(), pid: editing, min: extra, xp: extra }); }
-  else { var id = uid(); S.projects.push({ id: id, name: name, goal: goal, color: picked }); if (!S.pid) S.pid = id; }
+  else { var id = uid(); S.projects.push({ id: id, name: name, goal: goal, color: picked }); S.pid = id; }
   save(); $("projDlg").close(); renderAll();
 };
 $("pDel").onclick = function () {
-  if (!confirm("Delete this project? Its tasks and hours move to No project.")) return;
+  if (!confirm("Delete this subject? Its tasks and hours move to No subject.")) return;
   S.projects = S.projects.filter(function (p) { return p.id !== editing; });
   [S.tasks, S.logs, S.events].forEach(function (a) { a.forEach(function (x) { if (x.pid === editing) x.pid = ""; }); });
   if (S.pid === editing) S.pid = ""; save(); $("projDlg").close(); renderAll();
 };
 $("clearDone").onclick = function () { if (!confirm("Clear the completed list? XP is kept.")) return; S.tasks.forEach(function (t) { if (t.done) t.hidden = true; }); save(); renderDone(); };
 $("export").onclick = function () { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" })); a.download = "lifeos-data.json"; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); };
-$("erase").onclick = function () { if (!confirm("Erase every project, task and habit on this device?")) return; S.timer.running = false; try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
+$("erase").onclick = function () { if (!confirm("Erase every subject, task and habit on this device?")) return; erasing = true; S.timer.running = false; try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
 $("gBtn").onclick = function () { token ? gLoad() : connect(); };
 $("gOut").onclick = signOut;
 $("prevM").onclick = function () { month.setMonth(month.getMonth() - 1); renderCal(); gLoad(); };
@@ -433,6 +529,13 @@ window.addEventListener("appinstalled", function () { $("install").hidden = true
 document.addEventListener("visibilitychange", function () { if (!document.hidden) { tick(); if (T().running) wake(true); } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
 
+/* pick up where you left off */
+function park() { if (!T().running) return; sync(); T().running = false; flush(); save(); }
+if (T().running && T().seen && Date.now() - T().seen > 90000) { T().left = Math.max(1, Math.round((T().endAt - T().seen) / 1000)); T().running = false; save(); }
+var erasing = false;
+window.addEventListener("pagehide", function () { if (!erasing) park(); });
+window.addEventListener("pageshow", function (e) { if (e.persisted) paint(); });
+if (!location.hash && S.view && S.view !== "home") history.replaceState(null, "", "#" + S.view);
 renderModes(); renderAll(); route();
 setInterval(tick, 250); setInterval(reminders, 15000); reminders();
 })();

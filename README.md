@@ -19,16 +19,16 @@ You create one client ID for your site. Everyone then signs in with their own Go
    - Just you and people you pick: stay in Testing and add their Gmail addresses as test users.
    - Anyone: press **Publish app**. People see an "unverified app" warning and there is a limit of 100 users until Google verifies the app (submit it under Verification Center).
 
-Signing in syncs the calendar only. Projects, tasks and habits stay in each browser. Without a client ID, each calendar item still has an "Add to Google" link.
+Signing in syncs the calendar only. Subjects, tasks and habits stay in each browser. Without a client ID, each calendar item still has an "Add to Google" link.
 
 ## Analytics (optional)
 Create a Google Analytics 4 web stream and paste its `G-...` ID into `gaId` in `config.js`. It loads only after a visitor accepts the cookie banner.
 
 ## Rules the app uses
 - Light 20:10, Medium 40:10, Deep 60:15, or your own times.
-- XP per task: 10, 13 or 15 by session length. XP per focused minute: 1, 1.25 or 1.5. Each habit tick: 5.
-- Session difficulty: focus minutes + 10 for each task done. Under 40 is Easy, under 70 Medium, otherwise Hard.
-- Project pie: hours logged since Monday divided by the weekly goal.
+- XP per task by difficulty: Easy 10, Medium 25, Hard 50. XP per focused minute: 1, 1.25 or 1.5. Each habit tick: 5.
+- Closing the app pauses the timer; reopening shows the same time and page.
+- Subject pie: hours logged since Monday divided by the weekly goal.
 
 ## Limits
 - Data lives in one browser. It does not sync between devices (calendar items on Google do).
