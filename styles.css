@@ -214,3 +214,6 @@ body.app main:has(#tracker.on){max-width:1700px}
 #alarmStop{min-width:220px;min-height:64px;font-size:20px;margin-top:12px}
 @media(prefers-reduced-motion:reduce){#alarmTime{animation:none}}
 #chart svg{max-width:760px}
+#help details{border-bottom:1px solid var(--line);padding:8px 0}#help summary{cursor:pointer;font-weight:600}#help p{color:var(--mute);margin-top:6px;max-width:75ch}
+#guide ol{padding-left:20px;display:flex;flex-direction:column;gap:8px}
+#review h3{font-size:14px;margin-top:6px}#review .cols{gap:24px}

@@ -158,7 +158,7 @@ $("sheet").addEventListener("change", function (e) {
   var tr = e.target.closest("tr"), i = 2;
   COLS.forEach(function (c) { var td = tr.children[i++]; if (c[0] === "left" || c[0] === "diff") td.outerHTML = cell(t, c[0]); });
   if (e.target.tagName === "SELECT") e.target.style.color = d.f === "pid" ? color(v) : d.f === "pri" ? PRI_COLORS[v % 5] : d.f === "status" ? (v === S.lists.stats[0] ? "#ff8fa6" : "#4ea8ff") : "";
-  renderOverview(); renderSession(); renderCal(); renderCards(); checkAch();
+  renderOverview(); renderSession(); renderCal(); renderCards(); renderReview(); checkAch();
 });
 $("sheet").addEventListener("paste", function (e) {
   if (e.target.id !== "newRow") return;
@@ -373,8 +373,99 @@ function reminders() {
   });
 }
 
+/* ---------- weekly review ---------- */
+var back = 0;
+function weekOf(n) { var now = new Date(), i, o = []; for (i = 0; i < 7; i++) o.push(ds(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7 - n * 7 + i))); return o; }
+function stats(w) {
+  var has = function (d) { return w.indexOf(d) > -1; };
+  var logs = S.logs.filter(function (l) { return has(l.d); }), fin = S.tasks.filter(function (t) { return t.done && has(ds(new Date(t.at))); });
+  var r = { logs: logs, finished: fin, min: 0, xp: 0, ticks: 0, days: {} };
+  logs.forEach(function (l) { r.min += l.min; r.xp += l.xp; r.days[l.d] = (r.days[l.d] || 0) + l.min; });
+  fin.forEach(function (t) { r.xp += t.xp || 10; });
+  S.habits.forEach(function (x) { Object.keys(x.days).filter(has).forEach(function (d) { r.ticks++; r.xp += x.days[d] === 1 ? 5 : x.days[d]; }); });
+  return r;
+}
+function hrs(min) { return (min / 60).toFixed(1) + " h"; }
+function renderReview() {
+  var w = weekOf(back), a = stats(w), b = stats(weekOf(back + 1));
+  var day = function (d, o) { return when(d, "12:00").toLocaleDateString("en", o || { month: "short", day: "numeric" }); };
+  $("rRange").textContent = day(w[0]) + " to " + day(w[6]); $("rNext").disabled = back === 0;
+  var diff = a.min - b.min, best = Object.keys(a.days).sort(function (x, y) { return a.days[y] - a.days[x]; })[0];
+  var overdue = S.tasks.filter(function (t) { return !t.done && dueInfo(t).late; }).sort(byDue);
+  var soon = S.tasks.filter(function (t) { var n = +dueInfo(t).short; return !t.done && t.due && n >= 0 && n <= 7; }).sort(byDue);
+  var items = function (list, note, empty) { return '<ul class="list">' + (list.map(function (t) { return "<li>" + dot(t.pid) + '<span class="grow">' + esc(t.title) + '<br><span class="muted">' + esc(subName(t.pid)) + ", " + note(t) + "</span></span></li>"; }).join("") || '<li class="empty">' + empty + "</li>") + "</ul>"; };
+  var summary = !a.min && !a.finished.length && !a.ticks ? "No activity recorded " + (back ? "that week." : "yet this week.") :
+    "You focused " + hrs(a.min) + " and finished " + a.finished.length + (a.finished.length === 1 ? " item. " : " items. ") + (diff > 0 ? "That is " + hrs(diff) + " more focus than the week before." : diff < 0 ? "That is " + hrs(-diff) + " less focus than the week before." : "Focus time matches the week before.") + (best ? " Your best day was " + day(best, { weekday: "long" }) + "." : "");
+  var subjects = S.projects.map(function (p) { var m = a.logs.reduce(function (n, l) { return n + (l.pid === p.id ? l.min : 0); }, 0); return '<div class="hbar"><span>' + esc(p.name) + '</span><i><i style="width:' + Math.min(100, m / 60 / p.goal * 100) + "%;background:" + p.color + '"></i></i><span>' + Math.round(m / 60 / p.goal * 100) + "%</span></div>"; }).join("");
+  $("rBody").innerHTML = "<p>" + summary + '</p><div class="stats">' + [["Hours studied", hrs(a.min)], ["Items finished", a.finished.length], ["XP earned", a.xp], ["Habit ticks", a.ticks]].map(function (k) { return '<div><span class="muted">' + k[0] + "</span><b>" + k[1] + "</b></div>"; }).join("") + "</div>" +
+    (subjects ? "<h3>Weekly goal by subject</h3>" + subjects : "") +
+    '<div class="cols"><div><h3>Finished</h3>' + items(a.finished, function (t) { return day(ds(new Date(t.at))); }, "Nothing finished.") + "</div><div><h3>Overdue now</h3>" + items(overdue, function (t) { return dueInfo(t).text; }, "Nothing overdue.") + "<h3>Due in the next 7 days</h3>" + items(soon, function (t) { return dueInfo(t).text; }, "Nothing due soon.") + "</div></div>";
+}
+$("rPrev").onclick = function () { back++; renderReview(); };
+$("rNext").onclick = function () { if (back) back--; renderReview(); };
+
+/* ---------- restore from backup ---------- */
+/* a backup is an outside file, so every field is rebuilt and checked before use */
+function clean(d) {
+  var list = function (v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === "object"; }).slice(0, 20000) : []; };
+  var str = function (v, n) { return typeof v === "string" ? v.slice(0, n) : ""; };
+  var id = function (v) { return typeof v === "string" && /^[\w-]{1,200}$/.test(v) ? v : ""; };
+  var num = function (v, lo, hi, def) { return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def; };
+  var date = function (v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""; };
+  var time = function (v) { return typeof v === "string" && /^\d{2}:\d{2}$/.test(v) ? v : ""; };
+  var rep = function (v) { return v === "daily" || v === "weekly" ? v : ""; };
+  var map = function (v, f) { var o = {}; if (v && typeof v === "object") Object.keys(v).forEach(function (k) { if (/^[\w:-]{1,250}$/.test(k) && k !== "__proto__") o[k] = f(v[k]); }); return o; };
+  var names = function (v) { return Array.isArray(v) ? v.map(function (x) { return str(x, 24); }).filter(Boolean).slice(0, 50) : []; };
+  var o = {
+    projects: list(d.projects).map(function (p) { return { id: id(p.id), name: str(p.name, 40) || "Subject", color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#ffffff", goal: num(p.goal, .5, 100, 10) }; }).filter(function (p) { return p.id; }).slice(0, 50),
+    tasks: list(d.tasks).map(function (t) { var o = { id: id(t.id), pid: id(t.pid), title: str(t.title, 120), type: str(t.type, 24), desc: str(t.desc, 500), pri: Math.round(num(t.pri, 0, 49, 1)), status: str(t.status, 24), due: date(t.due), time: time(t.time), min: num(t.min, 0, 1e6, 0), rep: rep(t.rep), grade: str(t.grade, 6), done: t.done === true, next: id(t.next) }; if (o.done) { o.at = num(t.at, 0, 1e14, Date.now()); o.xp = num(t.xp, 0, 1000, 10); } return o; }).filter(function (t) { return t.id; }),
+    logs: list(d.logs).map(function (l) { return { d: date(l.d), pid: id(l.pid), min: num(l.min, 0, 1500, 0), xp: num(l.xp, 0, 5000, 0) }; }).filter(function (l) { return l.d; }),
+    habits: list(d.habits).map(function (x) { return { id: id(x.id), name: str(x.name, 60), min: num(x.min, 1, 600, 15), days: map(x.days, function (v) { return num(v, 0, 50, 0); }) }; }).filter(function (x) { return x.id; }),
+    events: list(d.events).map(function (e) { return { id: id(e.id), type: e.type === "block" || e.type === "reminder" ? e.type : "event", title: str(e.title, 100), date: date(e.date), start: time(e.start), end: time(e.end), pid: id(e.pid), gid: id(e.gid), remind: num(e.remind, 0, 40320, 10), rep: rep(e.rep) }; }).filter(function (e) { return e.id && e.date; }),
+    notified: map(d.notified, function () { return 1; }),
+    earned: map(d.earned, function (v) { return num(v, 1, 1e14, 1); }),
+    treats: map(d.treats, function (v) { return str(v, 60); }),
+    claimed: map(d.claimed, function () { return 1; }),
+    spent: list(d.spent).map(function (x) { return { name: str(x.name, 60), cost: num(x.cost, 0, 999, 0) }; }),
+    pid: id(d.pid), active: id(d.active), mode: ["light", "medium", "deep", "custom"].indexOf(d.mode) > -1 ? d.mode : "light",
+    f: num(d.f, 1, 99, 20), r: num(d.r, 1, 60, 10), autoFloat: d.autoFloat !== false, seenGuide: true, timer: null
+  };
+  if (Array.isArray(d.shop)) o.shop = list(d.shop).map(function (x) { return { id: id(x.id), name: str(x.name, 60), cost: num(x.cost, 1, 999, 1) }; }).filter(function (x) { return x.id; });
+  var l = d.lists || {}, types = (Array.isArray(l.types) ? l.types : []).filter(Array.isArray).map(function (x) { return [str(x[0], 4), str(x[1], 24)]; }).filter(function (x) { return x[1]; }).slice(0, 50);
+  if (types.length && names(l.pris).length && names(l.stats).length) o.lists = { types: types, pris: names(l.pris), stats: names(l.stats), grades: names(l.grades) };
+  return o;
+}
+$("restore").onclick = function () { $("restoreFile").click(); };
+$("restoreFile").onchange = function () {
+  var file = this.files[0]; this.value = ""; if (!file) return;
+  if (file.size > 5e6) return toast("That file is too large to be a LIFE OS backup.");
+  var reader = new FileReader();
+  reader.onload = function () {
+    var data;
+    try { data = JSON.parse(reader.result); if (!Array.isArray(data.tasks) || !Array.isArray(data.projects) || !Array.isArray(data.logs)) throw 0; data = clean(data); }
+    catch (e) { return toast("That is not a LIFE OS backup file."); }
+    if (!confirm("Replace everything here with the backup (" + data.tasks.length + " tasks, " + data.projects.length + " subjects)?")) return;
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { return toast("This browser could not save the backup."); }
+    erasing = true; T().running = false; location.reload();
+  };
+  reader.readAsText(file);
+};
+
+/* ---------- new user guide ---------- */
+$("guideOk").onclick = $("guideX").onclick = function () { $("guide").close(); };
+$("guide").addEventListener("close", function () { S.seenGuide = true; save(); });
+$("openGuide").onclick = function () { $("guide").showModal(); };
+
+/* another tab or the installed app changed the data: use the newest copy */
+window.addEventListener("storage", function (e) {
+  if (e.key !== KEY) return;
+  if (e.newValue === null) { erasing = true; return location.reload(); }
+  try { Object.assign(S, JSON.parse(e.newValue)); } catch (x) { return; }
+  paint(); renderAll();
+});
+
 /* ---------- render and start ---------- */
-function renderAll(force) { renderSession(); renderOverview(); renderSheet(force === true); renderCards(); renderChart(); renderHabits(); renderDone(); renderCal(); renderSettings(); renderRewards(); renderLevel(); checkAch(); }
+function renderAll(force) { renderSession(); renderOverview(); renderSheet(force === true); renderCards(); renderChart(); renderHabits(); renderDone(); renderReview(); renderCal(); renderSettings(); renderRewards(); renderLevel(); checkAch(); }
 function streak() {
   var days = {}, d = new Date(), n = 0;
   S.logs.forEach(function (l) { days[l.d] = 1; });
@@ -392,4 +483,5 @@ window.addEventListener("pagehide", function () { if (!erasing) park(); });
 window.addEventListener("pageshow", function (e) { if (e.persisted) paint(); });
 if (!location.hash && S.view && S.view !== "home") history.replaceState(null, "", "#" + S.view);
 save(); renderModes(); renderAll(true); route();
+if (!S.seenGuide) $("guide").showModal();
 setInterval(tick, 250); setInterval(reminders, 10000); reminders();

@@ -351,7 +351,7 @@ document.addEventListener("click", function (ev) {
 });
 document.addEventListener("change", function (ev) {
   var el = ev.target, d = el.dataset;
-  if (d.done) complete(d.done, true);
+  if (d.done) complete(d.done, el.checked);
   else if (d.habit) { var h = S.habits.find(function (x) { return x.id === d.habit; }); if (el.checked) h.days[d.d] = XP[diffOf(h.min || 15)]; else delete h.days[d.d]; save(); renderAll(); }
 });
 document.addEventListener("submit", function (ev) {
@@ -394,7 +394,7 @@ $("gOut").onclick = signOut;
 $("prevM").onclick = function () { month.setMonth(month.getMonth() - 1); renderCal(); gLoad(); };
 $("nextM").onclick = function () { month.setMonth(month.getMonth() + 1); renderCal(); gLoad(); };
 $("evForm").onsubmit = saveEvent;
-$("evType").onchange = function () { $("evEnd").disabled = this.value === "reminder"; };
+$("evType").onchange = function () { $("evEnd").disabled = this.value === "reminder" || this.value === "task"; $("evRem").disabled = this.value === "task"; };
 
 var installEvt = null, standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 $("install").hidden = standalone;

@@ -96,13 +96,14 @@
 
 <section id="progress" class="view">
 <div class="head"><h1>Progress</h1><button type="button" class="btn" id="newProj">New subject</button></div>
+<div class="panel" id="review"><div class="head"><h2>Weekly review</h2><div class="row"><button type="button" class="btn small" id="rPrev" aria-label="Previous week">&lt;</button><span class="muted" id="rRange"></span><button type="button" class="btn small" id="rNext" aria-label="Next week">&gt;</button></div></div><div id="rBody" class="stack"></div></div>
 <div id="cards"></div>
 <div class="panel"><div class="head"><h2>This week</h2><span class="muted" id="weekSum"></span></div><div id="chart"></div><div id="legend" class="row"></div></div>
 <div class="cols">
 <div class="panel"><h2>Habits this week</h2><div id="habits"></div><form id="habitForm" class="row"><input id="habitIn" class="grow" placeholder="Add a habit" aria-label="New habit" maxlength="60" required><input id="habitMin" type="number" min="1" max="600" placeholder="min" aria-label="Minutes it takes"><button class="btn">Add habit</button></form></div>
 <div class="panel"><div class="head"><h2>Completed tasks</h2><button type="button" class="btn small" id="clearDone">Clear list</button></div><ul id="doneList" class="list"></ul></div>
 </div>
-<div class="row"><button type="button" class="btn small" id="export">Export my data</button><button type="button" class="btn small" id="erase">Erase all data</button></div>
+<div class="row"><button type="button" class="btn small" id="export">Export my data</button><button type="button" class="btn small" id="restore">Restore from backup</button><input type="file" id="restoreFile" accept=".json,application/json" hidden><button type="button" class="btn small" id="erase">Erase all data</button></div>
 </section>
 <section id="achievements" class="view">
 <div class="head"><h1>Achievements</h1><span class="badge" id="tokens"></span></div>
@@ -120,6 +121,17 @@
 <div class="panel"><h2>Grading scale</h2><label class="field">Grades, separated by commas <input id="grades" maxlength="200"></label></div>
 <div class="panel"><h2>Sound and app</h2><div class="row"><button type="button" class="btn" id="testRing">Test the alarm</button><button type="button" class="btn" id="testReward">Test reward sound</button><button type="button" class="btn" id="install2">Install app</button></div><p class="muted">Difficulty comes from time spent: under 30 min Easy (10 XP), 30 to 89 min Medium (25 XP), 90 min or more Hard (50 XP). Focus sessions also earn XP for each minute.</p></div>
 </div>
+<div class="panel" id="help"><h2>Help</h2>
+<details><summary>How do I start?</summary><p>Add a subject in Settings, add your tasks on the Tracker or Focus page, press <b>Time it</b> on one, then press <b>Start focus</b>.</p></details>
+<details><summary>The alarm does not ring</summary><p>Keep the app open, tap the screen once after opening it, and turn up the media volume. Silent mode or a closed app can block the sound. Use <b>Test the alarm</b> above.</p></details>
+<details><summary>The floating timer does not appear</summary><p>It works best in Chrome or Edge on a computer. Many phones, especially iPhones, do not allow it.</p></details>
+<details><summary>My data is missing</summary><p>Data stays in one browser on one device. Private windows and clearing browser data remove it. Use <b>Export my data</b> on the Progress page to keep a backup, and <b>Restore from backup</b> to load it on this or another device.</p></details>
+<details><summary>Google sign-in does not work</summary><p>Allow pop-ups and tick the calendar permission. If it says access is blocked, ask the site owner to add your Gmail address as a test user.</p></details>
+<details><summary>How do I install it on my phone?</summary><p>Android: open the browser menu and choose Install app or Add to Home screen. iPhone: in Safari, press Share, then Add to Home Screen.</p></details>
+<details><summary>How do XP, levels and tokens work?</summary><p>A finished item gives 10, 25 or 50 XP depending on the minutes spent on it. Focused minutes and habit ticks give XP too. Achievements give tokens, which you spend on the Rewards page.</p></details>
+<details><summary>How do I delete my data?</summary><p>Press <b>Erase all data</b> on the Progress page. This cannot be undone.</p></details>
+<details><summary>I found a problem</summary><p>Send it through the <a href="/contact.html">feedback form</a>. Say what you pressed and what happened.</p></details>
+<div class="row"><button type="button" class="btn" id="openGuide">Show the new user guide</button></div></div>
 </section>
 <footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/contact.html">Feedback</a><button type="button" class="link" id="cookieSettings">Cookie settings</button></footer>
 </main>
@@ -145,6 +157,19 @@
 </form></dialog>
 <dialog id="pop" aria-labelledby="popT"><div class="stack"><h2 id="popT"></h2><p id="popM"></p><button type="button" class="btn solid" id="popOk">Stop</button></div></dialog>
 <dialog id="alarm" aria-labelledby="alarmT"><p id="alarmTime"></p><h2 id="alarmT"></h2><p id="alarmM"></p><button type="button" class="cta" id="alarmStop">Stop alarm</button></dialog>
+<dialog id="guide" aria-labelledby="guideT"><div class="stack">
+<div class="head"><h2 id="guideT">Welcome to LIFE OS</h2><button type="button" class="x" id="guideX" aria-label="Close guide">&times;</button></div>
+<ol>
+<li><b>Tracker:</b> add your tasks, due dates and priorities. Tick one when it is finished.</li>
+<li><b>Focus:</b> press Time it on a task, choose a session length, then Start focus.</li>
+<li><b>Calendar:</b> block study time and set reminders that can repeat.</li>
+<li><b>Progress:</b> see your weekly hours per subject and tick your habits.</li>
+<li><b>Rewards:</b> earn tokens and treat yourself.</li>
+<li><b>Settings:</b> change subjects and lists, test sounds and get help.</li>
+</ol>
+<p class="muted">Your data is saved in this browser only.</p>
+<button type="button" class="btn solid" id="guideOk">Get started</button>
+</div></dialog>
 <noscript><p>LIFE OS needs JavaScript to run.</p></noscript>
 <script src="/config.js"></script>
 <script src="/consent.js"></script>
