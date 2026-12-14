@@ -26,11 +26,11 @@ Create a Google Analytics 4 web stream and paste its `G-...` ID into `gaId` in `
 
 ## Rules the app uses
 - Light 20:10, Medium 40:10, Deep 60:15, or your own times.
-- XP per task by difficulty: Easy 10, Medium 25, Hard 50. XP per focused minute: 1, 1.25 or 1.5. Each habit tick: 5.
+- Task and habit difficulty comes from time spent: under 30 min Easy (10 XP), 30 to 89 Medium (25), 90+ Hard (50). XP per focused minute: 1, 1.25 or 1.5. 
 - Closing the app pauses the timer; reopening shows the same time and page.
 - Subject pie: hours logged since Monday divided by the weekly goal.
 
 ## Limits
 - Data lives in one browser. It does not sync between devices (calendar items on Google do).
 - A website cannot minimize itself. Starting the timer opens a floating timer window where the browser supports it (desktop Chrome and Edge; some phone browsers through video picture-in-picture).
-- Reminders from LIFE OS only fire while the app is open. Google Calendar's own reminders fire regardless.
+- Alarms and reminders from LIFE OS only ring while the app is open, and follow the device volume. Google Calendar's own reminders fire regardless.

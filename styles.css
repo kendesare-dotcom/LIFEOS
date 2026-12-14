@@ -54,6 +54,21 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;vertical-align:top;padding:8px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 th{color:var(--mute);font-weight:400}
 td .row{flex-wrap:nowrap}td select{min-height:32px;padding:4px 6px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.hbar{display:grid;grid-template-columns:90px 1fr 40px;gap:8px;align-items:center;font-size:13px}.hbar>i{display:flex;height:12px;background:var(--line)}.hbar>i>i{display:block;height:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:12px}
+.ach.locked h2,.ach.locked .icon{color:var(--mute)}.ach.earned{border-color:#ffe066}.icon{font-size:28px}
+.sheetwrap{overflow:auto;max-height:70vh;border:1px solid #444}
+#sheet{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+#sheet th,#sheet td{border-right:1px solid #333;border-bottom:1px solid #333;padding:0;white-space:nowrap;text-align:left}
+#sheet th{position:sticky;top:0;background:#161616;z-index:2}
+#sheet th button{background:none;border:0;cursor:pointer;padding:8px;width:100%;text-align:left;color:#fff}
+#sheet input:not([type=checkbox]),#sheet select{border:0;border-radius:0;min-height:34px;padding:4px 8px;width:100%;background:transparent}
+#sheet select option{background:#000;color:#fff}
+#sheet td.n,#sheet td.c,#sheet td.ro{padding:0 8px;text-align:center}
+#sheet td:focus-within{box-shadow:inset 0 0 0 2px #fff}
+#sheet tr:hover td{background:#111}
+#sheet tr.done td:nth-child(3) input{text-decoration:line-through;color:var(--mute)}
 body.app{display:grid;grid-template-columns:200px minmax(0,1fr)}
 nav{border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
 .brand{display:flex;gap:10px;align-items:center;font-weight:700;text-decoration:none;padding:0 8px 20px}
@@ -94,13 +109,15 @@ footer{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:40px;p
 .cat .z{fill:#fff;stroke:none;font:600 16px Inter,sans-serif}
 .cat.rest,.resting .cat.work{display:none}.resting .cat.rest{display:block}
 .cat .head,.cat .paw,.cat .eye,.cat .tail,.cat .breathe,.cat .doze,.cat .flick{transform-box:fill-box}
-/* waiting: blink and a slow tail */
-.cat .tail{transform-origin:left bottom;animation:swish 3s ease-in-out infinite}
-.cat .eye{transform-origin:center;animation:blink 4s infinite}
+/* always moving from the moment the app opens */
+.cat .tail{transform-origin:left bottom;animation:swish 2.4s ease-in-out infinite}
+.cat .eye{transform-origin:center;animation:blink 3s infinite}
+.cat .head{transform-origin:bottom;animation:bob 3.2s ease-in-out infinite}
+.cat .paw{animation:tap 1.2s ease-in-out infinite}.cat .paw.r{animation-delay:.6s}
 .cat .keys{opacity:0}
 /* focus: typing, head bobbing, quick tail */
 .working .cat .paw{animation:tap .36s ease-in-out infinite}.working .cat .paw.r{animation-delay:.18s}
-.working .cat .head{transform-origin:bottom;animation:bob 1.44s ease-in-out infinite}
+.working .cat .head{animation-duration:1.44s}
 .working .cat .tail{animation-duration:1.2s}
 .working .cat .keys{animation:keys .36s steps(1) infinite}
 /* break: deep breathing, dozing head, tail flick, rising z */
@@ -117,7 +134,6 @@ footer{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:40px;p
 @keyframes doze{50%{transform:translateY(5px) rotate(-5deg)}}
 @keyframes flick{0%,60%,80%,100%{transform:rotate(0)}70%,90%{transform:rotate(7deg)}}
 @keyframes zz{0%{opacity:0;transform:translate(-8px,12px)}30%{opacity:1}100%{opacity:0;transform:translate(10px,-14px)}}
-#stage.still .cat *{animation:none}#stage.still .cat .z{opacity:1}#stage.still .cat .keys{opacity:0}
 
 #grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 #grid b{font-size:12px;color:var(--mute);font-weight:400}
@@ -172,7 +188,7 @@ body.app{display:block}
 nav{position:fixed;inset:auto 0 0 0;height:auto;flex-direction:row;justify-content:space-around;background:#000;border-right:0;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:10}
 .brand{display:none}
 .tab{flex-direction:column;gap:2px;font-size:11px;padding:9px 4px}.level .btn{padding:4px 6px;font-size:12px}
-.level{margin:0;justify-content:center;padding:0}.level>i,.level span,.level b{display:none}
+.level{display:none}
 body.app main{padding:calc(14px + env(safe-area-inset-top)) 14px 90px}
 .cols{grid-template-columns:minmax(0,1fr)}
 #mini{bottom:76px}
@@ -184,3 +200,4 @@ input,select,textarea,.field input,.field select,.field textarea{font-size:16px}
 #chart text{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.card.go .flap{display:none}}
+body.app main:has(#tracker.on){max-width:1700px}
